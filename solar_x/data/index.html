@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SOLAR-X — 360° Smart Solar Tracking &amp; Monitoring</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div>
+        <h1>SOLAR-X</h1>
+        <p class="subtitle">360° Smart Solar Tracking &amp; Monitoring System</p>
+      </div>
+    </div>
+
+    <div class="status-strip">
+      <span id="pill-conn" class="pill pill-off">OFFLINE</span>
+      <span id="pill-mode" class="pill">MODE: --</span>
+      <span id="pill-track" class="pill">TRACK: --</span>
+      <span id="pill-motor" class="pill">MOTOR: --</span>
+      <span id="pill-wifi" class="pill">WIFI: --</span>
+      <button id="btn-estop" class="btn btn-danger btn-sm" type="button">E-STOP</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <main class="container">
+    <!-- Live Energy Monitoring -->
+    <section aria-label="Live Energy Monitoring">
+      <div class="section-head">
+        <h2>Live Energy Telemetry</h2>
+        <span id="sensor-health" class="muted">Waiting for ESP32...</span>
+      </div>
+      <div class="metrics-grid">
+        <article class="card metric-card">
+          <span class="metric-label">Panel Voltage</span>
+          <strong id="val-voltage" class="metric-value">Unavailable</strong>
+          <span class="metric-unit">Volts (V)</span>
+        </article>
+        <article class="card metric-card">
+          <span class="metric-label">Panel Current</span>
+          <strong id="val-current" class="metric-value">Unavailable</strong>
+          <span class="metric-unit">Amperes (A)</span>
+        </article>
+        <article class="card metric-card">
+          <span class="metric-label">Output Power</span>
+          <strong id="val-power" class="metric-value">Unavailable</strong>
+          <span class="metric-unit">Watts (W)</span>
+        </article>
+        <article class="card metric-card">
+          <span class="metric-label">Generated Energy</span>
+          <strong id="val-energy" class="metric-value">Unavailable</strong>
+          <span class="metric-unit">Watt-hours (Wh)</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- Tracking & Manual Control -->
+    <section class="two-col">
+      <!-- Solar Tracking Panel -->
+      <article class="card">
+        <div class="section-head">
+          <h2>Solar Tracking</h2>
+          <div class="mode-switch" role="group" aria-label="Operating Mode">
+            <button id="btn-mode-auto" class="btn btn-sm" type="button">AUTO</button>
+            <button id="btn-mode-manual" class="btn btn-sm" type="button">MANUAL</button>
+          </div>
+        </div>
+
+        <div class="tracking-body">
+          <div class="dial-wrap">
+            <svg class="dial" viewBox="0 0 160 160" aria-label="Panel Azimuth Angle">
+              <circle cx="80" cy="80" r="66" class="dial-ring"></circle>
+              <line x1="80" y1="14" x2="80" y2="24" class="dial-tick"></line>
+              <line x1="146" y1="80" x2="136" y2="80" class="dial-tick"></line>
+              <line x1="80" y1="146" x2="80" y2="136" class="dial-tick"></line>
+              <line x1="14" y1="80" x2="24" y2="80" class="dial-tick"></line>
+              <g id="dial-needle" transform="rotate(0 80 80)">
+                <line x1="80" y1="80" x2="80" y2="24" class="dial-pointer"></line>
+                <circle cx="80" cy="24" r="4" class="dial-tip"></circle>
+              </g>
+              <circle cx="80" cy="80" r="5" class="dial-hub"></circle>
+            </svg>
+            <div class="dial-readout">
+              <strong id="val-angle">--°</strong>
+              <span id="val-direction" class="muted">DIR: --</span>
+            </div>
+          </div>
+
+          <div class="ldr-bars">
+            <div class="ldr-row">
+              <span>Top-Left</span>
+              <div class="bar"><div id="bar-tl" class="bar-fill"></div></div>
+              <code id="ldr-tl">--</code>
+            </div>
+            <div class="ldr-row">
+              <span>Top-Right</span>
+              <div class="bar"><div id="bar-tr" class="bar-fill"></div></div>
+              <code id="ldr-tr">--</code>
+            </div>
+            <div class="ldr-row">
+              <span>Bot-Left</span>
+              <div class="bar"><div id="bar-bl" class="bar-fill"></div></div>
+              <code id="ldr-bl">--</code>
+            </div>
+            <div class="ldr-row">
+              <span>Bot-Right</span>
+              <div class="bar"><div id="bar-br" class="bar-fill"></div></div>
+              <code id="ldr-br">--</code>
+            </div>
+            <p id="ldr-summary" class="muted small">L/R Delta: --</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- Manual Control Panel -->
+      <article class="card">
+        <div class="section-head">
+          <h2>Manual Motor Control</h2>
+          <span id="manual-lock-hint" class="muted small">Switch to MANUAL to move</span>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-left" class="btn" type="button">Rotate Left</button>
+          <button id="btn-stop" class="btn btn-warn" type="button">Stop</button>
+          <button id="btn-right" class="btn" type="button">Rotate Right</button>
+        </div>
+
+        <div id="angle-control-group" class="control-block">
+          <div class="control-label">
+            <label for="input-angle">Target Angle</label>
+            <code id="lbl-target-angle">0°</code>
+          </div>
+          <div class="range-row">
+            <input id="input-angle" type="range" min="0" max="360" step="1" value="0">
+            <button id="btn-go-angle" class="btn btn-accent btn-sm" type="button">Move</button>
+          </div>
+        </div>
+
+        <div class="control-block">
+          <div class="control-label">
+            <label for="input-speed">Motor Speed</label>
+            <code id="lbl-speed">40%</code>
+          </div>
+          <div class="range-row">
+            <input id="input-speed" type="range" min="1" max="100" step="1" value="40">
+            <button id="btn-set-speed" class="btn btn-sm" type="button">Apply</button>
+          </div>
+        </div>
+
+        <div class="btn-row split">
+          <button id="btn-home" class="btn" type="button">Return Home (0°)</button>
+          <span id="motor-pos-info" class="muted small">Homed: -- | Angle: --</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Live Charts -->
+    <section class="card" aria-label="Telemetry Charts">
+      <div class="section-head">
+        <h2>Telemetry History</h2>
+        <div class="filter-group" role="group" aria-label="Chart Time Window">
+          <button class="btn btn-sm active" data-window="60" type="button">1m</button>
+          <button class="btn btn-sm" data-window="300" type="button">5m</button>
+          <button class="btn btn-sm" data-window="1800" type="button">30m</button>
+          <button class="btn btn-sm" data-window="0" type="button">Session</button>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-box">
+          <div class="chart-title"><span>Voltage (V)</span><code id="ch-val-v">--</code></div>
+          <canvas id="chart-voltage"></canvas>
+        </div>
+        <div class="chart-box">
+          <div class="chart-title"><span>Current (A)</span><code id="ch-val-i">--</code></div>
+          <canvas id="chart-current"></canvas>
+        </div>
+        <div class="chart-box">
+          <div class="chart-title"><span>Power (W)</span><code id="ch-val-p">--</code></div>
+          <canvas id="chart-power"></canvas>
+        </div>
+        <div class="chart-box">
+          <div class="chart-title"><span>Energy (Wh)</span><code id="ch-val-e">--</code></div>
+          <canvas id="chart-energy"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="card" aria-label="System Settings">
+      <div class="section-head">
+        <h2>Settings &amp; Diagnostics</h2>
+        <button id="btn-reset-energy" class="btn btn-danger btn-sm" type="button">Reset Energy (Wh)</button>
+      </div>
+
+      <div class="settings-grid">
+        <form id="form-tracking-settings" class="settings-block">
+          <h3>Tracking &amp; Calibration</h3>
+          <label class="toggle-row">
+            <span>Enable Automatic Tracking</span>
+            <input id="cfg-auto-en" type="checkbox">
+          </label>
+          <label class="field">
+            <span>LDR Sensitivity Threshold (20–2000)</span>
+            <input id="cfg-thr" type="number" min="20" max="2000" step="10" required>
+          </label>
+          <label class="field">
+            <span>Tracking Interval (ms, 100–60000)</span>
+            <input id="cfg-int" type="number" min="100" max="60000" step="100" required>
+          </label>
+          <div class="field-pair">
+            <label class="field">
+              <span>Voltage Cal Factor</span>
+              <input id="cfg-vcal" type="number" min="0.5" max="2.0" step="0.005" required>
+            </label>
+            <label class="field">
+              <span>Current Cal Factor</span>
+              <input id="cfg-ical" type="number" min="0.5" max="2.0" step="0.005" required>
+            </label>
+          </div>
+          <button class="btn btn-accent" type="submit">Save Tracking &amp; Calibration</button>
+        </form>
+
+        <form id="form-wifi-settings" class="settings-block">
+          <h3>Wi-Fi Connection</h3>
+          <p id="wifi-info" class="muted small">Mode: -- | SSID: -- | IP: --</p>
+          <label class="field">
+            <span>Station Wi-Fi SSID</span>
+            <input id="cfg-ssid" type="text" maxlength="32" placeholder="Router SSID">
+          </label>
+          <label class="field">
+            <span>Station Wi-Fi Password</span>
+            <input id="cfg-pass" type="password" maxlength="64" placeholder="Leave blank if open">
+          </label>
+          <div class="btn-row split">
+            <button class="btn btn-accent" type="submit">Connect STA</button>
+            <button id="btn-wifi-ap" class="btn" type="button">Switch to AP Only</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/websocket.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
